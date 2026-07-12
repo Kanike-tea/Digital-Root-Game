@@ -780,7 +780,7 @@ function getDiff() {
     speed: Math.min(22, 5 + t * 0.8), // Very fast enemies (5 up to 22)
     minDigits: t < 3 ? 2 : (t < 8 ? 2 : 3),
     maxDigits: t < 3 ? 2 : (t < 5 ? 3 : (t < 9 ? 4 : 5)),
-    showdownTime: Math.max(2.5, 7 - t * 0.3), // Punishing showdown time
+    showdownTime: 7, // Constant 7 seconds timer
     label: ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','∞'][Math.min(t,20)]
   };
 }
