@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Root — Neon Noir Assassin</title>
+<meta name="description" content="A fast-paced 2D arcade math game. Calculate digital roots to eliminate targets in a neon noir world.">
+<style>
+  /* ─── Reset & Base ─── */
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;600;700&display=swap');
+
+  :root {
+    --neon-red:    #ff1744;
+    --neon-gold:   #ffd740;
+    --neon-blue:   #00e5ff;
+    --neon-purple: #d500f9;
+    --bg-dark:     #0a0a0f;
+    --bg-panel:    rgba(10, 10, 20, 0.85);
+    --text-dim:    #556677;
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: var(--bg-dark);
+    font-family: 'Rajdhani', 'Segoe UI', sans-serif;
+    color: #eee;
+  }
+
+  /* ─── Game Container ─── */
+  #game-wrapper {
+    position: relative;
+    width: 100vw; height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse at 50% 120%, rgba(255, 23, 68, 0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 20% 0%,  rgba(0, 229, 255, 0.04) 0%, transparent 50%),
+      var(--bg-dark);
+  }
+
+  canvas#gameCanvas {
+    display: block;
+    background: transparent;
+    image-rendering: pixelated;
+  }
+
+  /* ─── HUD Overlay ─── */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 18px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .hud-block {
+    backdrop-filter: blur(12px);
+    background: var(--bg-panel);
+    border: 1px solid rgba(255,215,64,0.15);
+    border-radius: 8px;
+    padding: 10px 22px;
+  }
+
+  .hud-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 2px;
+  }
+
+  .hud-value {
+    font-family: 'Orbitron', monospace;
+    font-size: 26px;
+    font-weight: 900;
+    color: var(--neon-gold);
+    text-shadow: 0 0 12px rgba(255,215,64,0.5);
+  }
+
+  #hud-combo .hud-value { color: var(--neon-blue); text-shadow: 0 0 12px rgba(0,229,255,0.5); }
+
+  #hud-level .hud-value { color: var(--neon-red); text-shadow: 0 0 12px rgba(255,23,68,0.5); font-size: 18px; }
+
+  /* ─── Jam Overlay ─── */
+  #jam-overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  #jam-overlay.active {
+    display: flex;
+    animation: jamFlash 0.15s ease-out;
+  }
+
+  #jam-overlay .jam-text {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 900;
+    color: var(--neon-red);
+    text-shadow:
+      0 0 20px rgba(255,23,68,0.8),
+      0 0 60px rgba(255,23,68,0.4);
+    text-transform: uppercase;
+    letter-spacing: 6px;
+    animation: jamPulse 0.4s ease-in-out infinite alternate;
+  }
+
+  @keyframes jamFlash {
+    0% { background: rgba(255,23,68,0.3); }
+    100% { background: transparent; }
+  }
+
+  @keyframes jamPulse {
+    0% { opacity: 0.7; transform: scale(1); }
+    100% { opacity: 1; transform: scale(1.05); }
+  }
+
+  /* ─── Start / Game Over Screens ─── */
+  .screen-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    backdrop-filter: blur(8px);
+    background: rgba(5, 5, 10, 0.92);
+  }
+
+  .screen-overlay.hidden { display: none; }
+
+  .screen-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(32px, 6vw, 72px);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 4px;
+    margin-bottom: 8px;
+  }
+
+  .screen-title.gold {
+    color: var(--neon-gold);
+    text-shadow: 0 0 30px rgba(255,215,64,0.6), 0 0 80px rgba(255,215,64,0.2);
+  }
+
+  .screen-title.red {
+    color: var(--neon-red);
+    text-shadow: 0 0 30px rgba(255,23,68,0.6), 0 0 80px rgba(255,23,68,0.2);
+  }
+
+  .screen-subtitle {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: clamp(14px, 2.5vw, 22px);
+    color: var(--text-dim);
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    margin-bottom: 36px;
+  }
+
+  .screen-score {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(20px, 4vw, 40px);
+    color: var(--neon-gold);
+    text-shadow: 0 0 16px rgba(255,215,64,0.5);
+    margin-bottom: 12px;
+  }
+
+  .screen-stats {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px;
+    color: var(--text-dim);
+    margin-bottom: 40px;
+    text-align: center;
+    line-height: 1.8;
+  }
+
+  .btn-play {
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--bg-dark);
+    background: linear-gradient(135deg, var(--neon-gold), #ffab00);
+    border: none;
+    border-radius: 6px;
+    padding: 16px 48px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    box-shadow: 0 0 20px rgba(255,215,64,0.3), 0 4px 15px rgba(0,0,0,0.5);
+  }
+
+  .btn-play:hover {
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 0 35px rgba(255,215,64,0.5), 0 6px 20px rgba(0,0,0,0.6);
+  }
+
+  .btn-play:active { transform: scale(0.97); }
+
+  .controls-hint {
+    margin-top: 28px;
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+    text-align: center;
+    line-height: 2;
+  }
+
+  .controls-hint kbd {
+    display: inline-block;
+    background: rgba(255,215,64,0.1);
+    border: 1px solid rgba(255,215,64,0.3);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-family: 'Orbitron', monospace;
+    font-size: 12px;
+    color: var(--neon-gold);
+  }
+
+  /* ─── Crosshair cursor ─── */
+  #game-wrapper { cursor: crosshair; }
+</style>
+</head>
+<body>
+
+<div id="game-wrapper">
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-block" id="hud-score">
+      <div class="hud-label">Score</div>
+      <div class="hud-value" id="scoreDisplay">0</div>
+    </div>
+    <div class="hud-block" id="hud-level">
+      <div class="hud-label">Threat Level</div>
+      <div class="hud-value" id="levelDisplay">I</div>
+    </div>
+    <div class="hud-block" id="hud-combo">
+      <div class="hud-label">Combo</div>
+      <div class="hud-value" id="comboDisplay">×1</div>
+    </div>
+  </div>
+
+  <!-- Jam Overlay -->
+  <div id="jam-overlay">
+    <div class="jam-text">⚠ Weapon Jammed!</div>
+  </div>
+
+  <!-- Start Screen -->
+  <div class="screen-overlay" id="startScreen">
+    <div class="screen-title gold">Digital Root</div>
+    <div class="screen-subtitle">Neon Noir Assassin</div>
+    <div class="controls-hint">
+      Targets descend. Calculate the <strong style="color:var(--neon-blue);">digital root</strong> of each number.<br>
+      Press <kbd>1</kbd>–<kbd>9</kbd> to eliminate the lowest target.<br><br>
+      <span style="color:var(--neon-gold);">Example:</span> 485 → 4+8+5 = 17 → 1+7 = <strong style="color:var(--neon-red);">8</strong>
+    </div>
+    <br>
+    <button class="btn-play" id="btnStart">Accept Contract</button>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div class="screen-overlay hidden" id="gameOverScreen">
+    <div class="screen-title red">Contract Terminated</div>
+    <div class="screen-subtitle">Mission Failed</div>
+    <div class="screen-score" id="finalScore">0</div>
+    <div class="screen-stats" id="finalStats"></div>
+    <button class="btn-play" id="btnRestart">New Contract</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  DIGITAL ROOT — NEON NOIR ASSASSIN
+// ═══════════════════════════════════════════════════════════════
+
+(() => {
+  'use strict';
+
+  // ─── Canvas Setup ───
+  const canvas = document.getElementById('gameCanvas');
+  const ctx    = canvas.getContext('2d');
+
+  function resizeCanvas() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // ─── DOM Refs ───
+  const scoreDisplay  = document.getElementById('scoreDisplay');
+  const comboDisplay  = document.getElementById('comboDisplay');
+  const levelDisplay  = document.getElementById('levelDisplay');
+  const jamOverlay    = document.getElementById('jam-overlay');
+  const startScreen   = document.getElementById('startScreen');
+  const gameOverScreen= document.getElementById('gameOverScreen');
+  const finalScore    = document.getElementById('finalScore');
+  const finalStats    = document.getElementById('finalStats');
+  const btnStart      = document.getElementById('btnStart');
+  const btnRestart    = document.getElementById('btnRestart');
+
+  // ─── Colors ───
+  const COLORS = {
+    neonRed:    '#ff1744',
+    neonGold:   '#ffd740',
+    neonBlue:   '#00e5ff',
+    neonPurple: '#d500f9',
+    neonGreen:  '#76ff03',
+    bgDark:     '#0a0a0f',
+    silhouette: '#1a1a2e',
+    textDim:    '#556677',
+  };
+
+  // ─── Game State ───
+  let state = 'start'; // start | playing | jammed | over
+  let score = 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let targetsEliminated = 0;
+  let misses = 0;
+  let jamTimer = 0;
+  let spawnTimer = 0;
+  let lastTime = 0;
+  let elapsed = 0;
+
+  const targets   = [];
+  const lasers    = [];
+  const particles = [];
+  const floatTexts = [];
+  const bgParticles = [];
+
+  // ─── Progression Config ───
+  function getDifficulty() {
+    const level = Math.floor(score / 500);
+    const t = Math.min(level, 20);
+    return {
+      level,
+      spawnInterval: Math.max(1.0, 3.0 - t * 0.1),          // seconds between spawns
+      speed:         Math.min(180, 40 + t * 7),               // px/sec
+      minDigits:     t < 4 ? 2 : (t < 10 ? 2 : 3),
+      maxDigits:     t < 4 ? 2 : (t < 8 ? 3 : (t < 14 ? 4 : 5)),
+      label:         ['I','II','III','IV','V','VI','VII','VIII','IX','X',
+                      'XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','∞'][Math.min(t, 20)],
+    };
+  }
+
+  // ─── Helper: Digital Root ───
+  /**
+   * Computes the digital root of a non-negative integer.
+   * Repeatedly sums digits until a single digit remains.
+   * @param {number} n — a non-negative integer
+   * @returns {number} — a single digit 1–9 (or 0 for input 0)
+   */
+  function digitalRoot(n) {
+    if (n === 0) return 0;
+    let sum = n;
+    while (sum >= 10) {
+      let next = 0;
+      while (sum > 0) {
+        next += sum % 10;
+        sum = Math.floor(sum / 10);
+      }
+      sum = next;
+    }
+    return sum;
+  }
+
+  // ─── Random number with N digits ───
+  function randomNumber(minDigits, maxDigits) {
+    const digits = minDigits + Math.floor(Math.random() * (maxDigits - minDigits + 1));
+    const lo = Math.pow(10, digits - 1);
+    const hi = Math.pow(10, digits) - 1;
+    return lo + Math.floor(Math.random() * (hi - lo + 1));
+  }
+
+  // ─── Background Rain Particles ───
+  function initBgParticles() {
+    bgParticles.length = 0;
+    for (let i = 0; i < 60; i++) {
+      bgParticles.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        vy: 30 + Math.random() * 80,
+        len: 8 + Math.random() * 20,
+        alpha: 0.03 + Math.random() * 0.08,
+      });
+    }
+  }
+
+  // ─── Target Factory ───
+  function spawnTarget() {
+    const diff = getDifficulty();
+    const num  = randomNumber(diff.minDigits, diff.maxDigits);
+    const w    = 60 + String(num).length * 14;
+    const x    = w / 2 + Math.random() * (canvas.width - w);
+
+    targets.push({
+      x,
+      y: -40,
+      num,
+      root: digitalRoot(num),
+      speed: diff.speed + Math.random() * 20,
+      width: w,
+      height: 56,
+      glowPhase: Math.random() * Math.PI * 2,
+      hue: [0, 45, 190, 280][Math.floor(Math.random() * 4)], // red, gold, blue, purple
+    });
+  }
+
+  // ─── Laser Factory ───
+  function fireLaser(targetX, targetY) {
+    lasers.push({
+      x: targetX,
+      yBottom: canvas.height,
+      yTop: targetY,
+      progress: 0, // 0 → 1
+      duration: 0.15,
+    });
+  }
+
+  // ─── Explosion Particles ───
+  function spawnExplosion(x, y, hue) {
+    const count = 40 + Math.floor(Math.random() * 20);
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 80 + Math.random() * 320;
+      const size  = 1.5 + Math.random() * 4;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.5 + Math.random() * 0.6,
+        maxLife: 0.5 + Math.random() * 0.6,
+        size,
+        hue,
+      });
+    }
+  }
+
+  // ─── Float Text (score popups) ───
+  function spawnFloatText(x, y, text, color) {
+    floatTexts.push({
+      x, y, text, color,
+      life: 1.2,
+      maxLife: 1.2,
+      vy: -60,
+    });
+  }
+
+  // ─── Screen Flash ───
+  let screenFlash = { active: false, alpha: 0, color: '' };
+  function flashScreen(color, intensity = 0.3) {
+    screenFlash = { active: true, alpha: intensity, color };
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  INPUT
+  // ═══════════════════════════════════════════════════════════════
+  document.addEventListener('keydown', (e) => {
+    if (state !== 'playing') return;
+
+    const digit = parseInt(e.key, 10);
+    if (isNaN(digit) || digit < 1 || digit > 9) return;
+
+    // Find the lowest (closest to bottom) target
+    if (targets.length === 0) return;
+
+    let lowestTarget = null;
+    let lowestY = -Infinity;
+    for (const t of targets) {
+      if (t.y > lowestY) {
+        lowestY = t.y;
+        lowestTarget = t;
+      }
+    }
+
+    if (!lowestTarget) return;
+
+    if (digit === lowestTarget.root) {
+      // ─── HIT ───
+      combo++;
+      if (combo > maxCombo) maxCombo = combo;
+      targetsEliminated++;
+
+      const points = 100 * Math.min(combo, 10);
+      score += points;
+
+      fireLaser(lowestTarget.x, lowestTarget.y);
+      spawnExplosion(lowestTarget.x, lowestTarget.y, lowestTarget.hue);
+      spawnFloatText(lowestTarget.x, lowestTarget.y - 30, `+${points}`, COLORS.neonGold);
+      if (combo >= 3) {
+        spawnFloatText(lowestTarget.x, lowestTarget.y - 60, `×${Math.min(combo, 10)} COMBO`, COLORS.neonBlue);
+      }
+      flashScreen(COLORS.neonGold, 0.08);
+
+      const idx = targets.indexOf(lowestTarget);
+      if (idx !== -1) targets.splice(idx, 1);
+
+      updateHUD();
+    } else {
+      // ─── MISS ───
+      combo = 0;
+      misses++;
+      state = 'jammed';
+      jamTimer = 2.0;
+      jamOverlay.classList.add('active');
+      flashScreen(COLORS.neonRed, 0.25);
+      updateHUD();
+    }
+  });
+
+  // ─── HUD Update ───
+  function updateHUD() {
+    scoreDisplay.textContent = score.toLocaleString();
+    comboDisplay.textContent = `×${Math.min(combo, 10)}`;
+    levelDisplay.textContent = getDifficulty().label;
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  UPDATE LOOP
+  // ═══════════════════════════════════════════════════════════════
+  function update(dt) {
+    const diff = getDifficulty();
+
+    // ── Jam cooldown ──
+    if (state === 'jammed') {
+      jamTimer -= dt;
+      if (jamTimer <= 0) {
+        state = 'playing';
+        jamOverlay.classList.remove('active');
+      }
+    }
+
+    // ── Spawn ──
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTarget();
+      spawnTimer = diff.spawnInterval;
+    }
+
+    // ── Move targets ──
+    for (let i = targets.length - 1; i >= 0; i--) {
+      const t = targets[i];
+      t.y += t.speed * dt;
+      t.glowPhase += dt * 3;
+
+      // Game Over check
+      if (t.y >= canvas.height + 10) {
+        gameOver();
+        return;
+      }
+    }
+
+    // ── Lasers ──
+    for (let i = lasers.length - 1; i >= 0; i--) {
+      const l = lasers[i];
+      l.progress += dt / l.duration;
+      if (l.progress >= 1) lasers.splice(i, 1);
+    }
+
+    // ── Particles ──
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 200 * dt; // gravity
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    // ── Float Texts ──
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const f = floatTexts[i];
+      f.y += f.vy * dt;
+      f.life -= dt;
+      if (f.life <= 0) floatTexts.splice(i, 1);
+    }
+
+    // ── Bg particles ──
+    for (const p of bgParticles) {
+      p.y += p.vy * dt;
+      if (p.y > canvas.height + p.len) {
+        p.y = -p.len;
+        p.x = Math.random() * canvas.width;
+      }
+    }
+
+    // ── Screen flash decay ──
+    if (screenFlash.active) {
+      screenFlash.alpha -= dt * 1.5;
+      if (screenFlash.alpha <= 0) screenFlash.active = false;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  RENDER
+  // ═══════════════════════════════════════════════════════════════
+  function render() {
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // ── Background ──
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#06060c');
+    grad.addColorStop(0.5, '#0a0a14');
+    grad.addColorStop(1, '#0e0810');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // ── Grid lines (subtle) ──
+    ctx.strokeStyle = 'rgba(255,215,64,0.025)';
+    ctx.lineWidth = 1;
+    const gridSize = 80;
+    for (let x = 0; x < W; x += gridSize) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y < H; y += gridSize) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    // ── Background rain ──
+    for (const p of bgParticles) {
+      ctx.strokeStyle = `rgba(0, 229, 255, ${p.alpha})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x, p.y + p.len);
+      ctx.stroke();
+    }
+
+    // ── Kill zone line ──
+    const kzY = H - 4;
+    ctx.strokeStyle = 'rgba(255,23,68,0.25)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.moveTo(0, kzY); ctx.lineTo(W, kzY); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // ── Danger zone glow ──
+    const dangerGrad = ctx.createLinearGradient(0, H - 80, 0, H);
+    dangerGrad.addColorStop(0, 'transparent');
+    dangerGrad.addColorStop(1, 'rgba(255,23,68,0.06)');
+    ctx.fillStyle = dangerGrad;
+    ctx.fillRect(0, H - 80, W, 80);
+
+    // ── Lasers ──
+    for (const l of lasers) {
+      const alpha = 1 - l.progress;
+      const w = 4 * alpha;
+
+      // Core beam
+      ctx.strokeStyle = `rgba(255, 215, 64, ${alpha})`;
+      ctx.lineWidth = w;
+      ctx.shadowColor = COLORS.neonGold;
+      ctx.shadowBlur = 30 * alpha;
+      ctx.beginPath();
+      ctx.moveTo(l.x, l.yBottom);
+      ctx.lineTo(l.x, l.yTop);
+      ctx.stroke();
+
+      // Outer glow
+      ctx.strokeStyle = `rgba(255, 215, 64, ${alpha * 0.3})`;
+      ctx.lineWidth = w * 4;
+      ctx.beginPath();
+      ctx.moveTo(l.x, l.yBottom);
+      ctx.lineTo(l.x, l.yTop);
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+    }
+
+    // ── Targets ──
+    // Find the lowest target index
+    let lowestIdx = -1;
+    let lowestY = -Infinity;
+    for (let i = 0; i < targets.length; i++) {
+      if (targets[i].y > lowestY) { lowestY = targets[i].y; lowestIdx = i; }
+    }
+
+    for (let i = 0; i < targets.length; i++) {
+      const t = targets[i];
+      const isLowest = (i === lowestIdx);
+      const glow = 0.5 + 0.5 * Math.sin(t.glowPhase);
+      const hueStr = t.hue;
+
+      // Silhouette body
+      const bx = t.x - t.width / 2;
+      const by = t.y - t.height / 2;
+
+      // Outer glow
+      ctx.shadowColor = `hsl(${hueStr}, 100%, 55%)`;
+      ctx.shadowBlur = 15 + glow * 10;
+
+      // Target body
+      ctx.fillStyle = `hsla(${hueStr}, 60%, 12%, 0.9)`;
+      ctx.strokeStyle = `hsla(${hueStr}, 100%, 55%, ${0.5 + glow * 0.5})`;
+      ctx.lineWidth = isLowest ? 2.5 : 1.5;
+
+      // Rounded rect
+      const r = 6;
+      ctx.beginPath();
+      ctx.moveTo(bx + r, by);
+      ctx.lineTo(bx + t.width - r, by);
+      ctx.quadraticCurveTo(bx + t.width, by, bx + t.width, by + r);
+      ctx.lineTo(bx + t.width, by + t.height - r);
+      ctx.quadraticCurveTo(bx + t.width, by + t.height, bx + t.width - r, by + t.height);
+      ctx.lineTo(bx + r, by + t.height);
+      ctx.quadraticCurveTo(bx, by + t.height, bx, by + t.height - r);
+      ctx.lineTo(bx, by + r);
+      ctx.quadraticCurveTo(bx, by, bx + r, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+
+      // Number text
+      ctx.font = '700 22px Orbitron, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = `hsl(${hueStr}, 100%, 70%)`;
+      ctx.shadowColor = `hsl(${hueStr}, 100%, 55%)`;
+      ctx.shadowBlur = 12;
+      ctx.fillText(String(t.num), t.x, t.y);
+      ctx.shadowBlur = 0;
+
+      // "Lowest" indicator — aiming reticle
+      if (isLowest && state === 'playing') {
+        ctx.strokeStyle = `rgba(255,215,64, ${0.4 + glow * 0.4})`;
+        ctx.lineWidth = 1.5;
+        const rx = t.x, ry = t.y;
+        const sz = t.width / 2 + 12;
+
+        // Corner brackets
+        const bl = 10;
+        // Top-left
+        ctx.beginPath(); ctx.moveTo(rx - sz, ry - sz + bl); ctx.lineTo(rx - sz, ry - sz); ctx.lineTo(rx - sz + bl, ry - sz); ctx.stroke();
+        // Top-right
+        ctx.beginPath(); ctx.moveTo(rx + sz - bl, ry - sz); ctx.lineTo(rx + sz, ry - sz); ctx.lineTo(rx + sz, ry - sz + bl); ctx.stroke();
+        // Bottom-right
+        ctx.beginPath(); ctx.moveTo(rx + sz, ry + sz - bl); ctx.lineTo(rx + sz, ry + sz); ctx.lineTo(rx + sz - bl, ry + sz); ctx.stroke();
+        // Bottom-left
+        ctx.beginPath(); ctx.moveTo(rx - sz + bl, ry + sz); ctx.lineTo(rx - sz, ry + sz); ctx.lineTo(rx - sz, ry + sz - bl); ctx.stroke();
+
+        // Crosshair dot
+        ctx.fillStyle = `rgba(255,215,64, ${0.6 + glow * 0.4})`;
+        ctx.beginPath(); ctx.arc(rx, ry + t.height / 2 + 10, 2, 0, Math.PI * 2); ctx.fill();
+
+        // "TARGET" label
+        ctx.font = '600 9px Orbitron, monospace';
+        ctx.fillStyle = `rgba(255,215,64, ${0.5 + glow * 0.3})`;
+        ctx.fillText('▼ TARGET', t.x, t.y + t.height / 2 + 22);
+      }
+
+      // Digital root hint for non-lowest targets (very subtle)
+      if (!isLowest) {
+        ctx.font = '600 9px Rajdhani, sans-serif';
+        ctx.fillStyle = `hsla(${hueStr}, 50%, 40%, 0.35)`;
+        ctx.fillText(`DR: ?`, t.x, t.y + t.height / 2 + 18);
+      }
+    }
+
+    // ── Particles ──
+    for (const p of particles) {
+      const alpha = p.life / p.maxLife;
+      ctx.fillStyle = `hsla(${p.hue}, 100%, 60%, ${alpha})`;
+      ctx.shadowColor = `hsl(${p.hue}, 100%, 55%)`;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+
+    // ── Float texts ──
+    for (const f of floatTexts) {
+      const alpha = f.life / f.maxLife;
+      ctx.font = '700 20px Orbitron, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = f.color;
+      ctx.globalAlpha = alpha;
+      ctx.shadowColor = f.color;
+      ctx.shadowBlur = 10;
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.shadowBlur = 0;
+      ctx.globalAlpha = 1;
+    }
+
+    // ── Screen flash ──
+    if (screenFlash.active) {
+      ctx.fillStyle = screenFlash.color;
+      ctx.globalAlpha = screenFlash.alpha;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+
+    // ── Jam state: draw red vignette ──
+    if (state === 'jammed') {
+      const vigGrad = ctx.createRadialGradient(W/2, H/2, H*0.3, W/2, H/2, H*0.8);
+      vigGrad.addColorStop(0, 'transparent');
+      vigGrad.addColorStop(1, 'rgba(255,23,68,0.12)');
+      ctx.fillStyle = vigGrad;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // ── Shooter bar (bottom) ──
+    const barH = 6;
+    const barGrad = ctx.createLinearGradient(0, H - barH, W, H - barH);
+    barGrad.addColorStop(0, 'rgba(255,215,64,0.0)');
+    barGrad.addColorStop(0.3, state === 'jammed' ? 'rgba(255,23,68,0.6)' : 'rgba(255,215,64,0.5)');
+    barGrad.addColorStop(0.7, state === 'jammed' ? 'rgba(255,23,68,0.6)' : 'rgba(255,215,64,0.5)');
+    barGrad.addColorStop(1, 'rgba(255,215,64,0.0)');
+    ctx.fillStyle = barGrad;
+    ctx.fillRect(0, H - barH, W, barH);
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  //  GAME FLOW
+  // ═══════════════════════════════════════════════════════════════
+  function resetGame() {
+    score = 0; combo = 0; maxCombo = 0;
+    targetsEliminated = 0; misses = 0;
+    jamTimer = 0; spawnTimer = 1.5;
+    elapsed = 0;
+    targets.length = 0;
+    lasers.length = 0;
+    particles.length = 0;
+    floatTexts.length = 0;
+    state = 'playing';
+    updateHUD();
+    initBgParticles();
+  }
+
+  function gameOver() {
+    state = 'over';
+    jamOverlay.classList.remove('active');
+    finalScore.textContent = `Score: ${score.toLocaleString()}`;
+    finalStats.innerHTML =
+      `Targets Eliminated: ${targetsEliminated}<br>` +
+      `Max Combo: ×${maxCombo}<br>` +
+      `Misses: ${misses}<br>` +
+      `Threat Level: ${getDifficulty().label}`;
+    gameOverScreen.classList.remove('hidden');
+  }
+
+  // ─── Buttons ───
+  btnStart.addEventListener('click', () => {
+    startScreen.classList.add('hidden');
+    resetGame();
+  });
+
+  btnRestart.addEventListener('click', () => {
+    gameOverScreen.classList.add('hidden');
+    resetGame();
+  });
+
+  // ═══════════════════════════════════════════════════════════════
+  //  MAIN LOOP
+  // ═══════════════════════════════════════════════════════════════
+  initBgParticles();
+
+  function mainLoop(timestamp) {
+    const dt = Math.min((timestamp - lastTime) / 1000, 0.05); // cap at 50ms
+    lastTime = timestamp;
+
+    if (state === 'playing' || state === 'jammed') {
+      elapsed += dt;
+      update(dt);
+    }
+
+    render();
+    requestAnimationFrame(mainLoop);
+  }
+
+  requestAnimationFrame((ts) => {
+    lastTime = ts;
+    mainLoop(ts);
+  });
+})();
+</script>
+</body>
+</html>
